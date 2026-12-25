@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SAT module pacer</title>
+<meta name="claude:search" content="A practice timer for one SAT module, used beside a paper test or question bank. The person taps Next, Flag or Guess for each question while two rowing shells show their place against an even pace. It warns about slow questions, then shows which question types used the time and lets wrong answers be marked. Also called a pacing timer, split timer or test stopwatch.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c2024);--ink:light-dark(#0c2a30,#e8f3f3);--soft:light-dark(#4b666b,#a3bfc2);--line:light-dark(#c9d8da,#2b484e);--field:light-dark(#eef5f5,#15333a);--act:light-dark(#0b5a66,#7fd3dc);--onact:light-dark(#ffffff,#06242a);--red:light-dark(#c8321f,#ff8d78);--water:#0b5a66;--deep:#084650;--foam:#e8f6f6;--buoy:#ff6b4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:600;line-height:1.08;margin:0}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+.in{max-width:1000px;margin:auto;padding-inline:max(16px,4vw)}
+.river{background:var(--water);color:var(--foam);padding-block:24px 0}
+.river h1{font-size:clamp(30px,5vw,42px)}
+.river p{margin:6px 0 0;max-width:62ch}
+.top{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:end;justify-content:space-between}
+#clock{font-size:clamp(76px,19vw,150px);line-height:.9}
+#clock.low{color:#ffb3a1}
+.side{text-align:right}
+#pace{font-size:clamp(24px,5vw,34px)}
+.course{margin-top:22px;background:var(--deep);padding-block:10px 14px}
+.lane{position:relative;height:46px;border-bottom:3px dotted var(--buoy)}
+.lane:last-child{border:0}
+.lane span{position:absolute;left:0;top:0;font-size:14px;opacity:.9}
+.boat{position:absolute;bottom:3px;width:92px;height:22px;transform:translateX(-100%);transition:left .5s linear}
+.track{position:absolute;inset:0 0 0 92px}
+main{padding-block:28px 56px}
+form .row{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:18px;align-items:end}
+fieldset{border:0;padding:0;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:10px}
+legend{font-weight:600;padding:0;margin-bottom:6px}
+.pick{position:relative;flex:1 1 190px}
+.pick input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pick span{display:block;border:2px solid var(--line);border-radius:6px;padding:10px 14px}
+.pick b{display:block;font-weight:600}
+.pick input:checked+span{border-color:var(--act);background:var(--field)}
+.pick input:focus-visible+span,button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--buoy);outline-offset:2px}
+label.f{display:block;font-weight:600;flex:1 1 130px}
+label.f input,label.f select{margin-top:5px}
+input[type=text],input[type=number],select,textarea{width:100%;font:inherit;font-size:16px;min-height:46px;padding:8px 10px;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px}
+label.c{display:flex;gap:10px;align-items:center;min-height:44px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--water);flex:none}
+button{font:600 17px Barlow,system-ui,sans-serif;min-height:46px;padding:10px 18px;border-radius:6px;border:2px solid var(--act);background:none;color:var(--act);cursor:pointer}
+button.go{background:var(--act);color:var(--onact)}
+button:disabled{opacity:.45;cursor:default}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.now{display:grid;grid-template-columns:auto 1fr;gap:4px 28px;align-items:end;margin-bottom:18px}
+#qno{font-size:clamp(38px,9vw,62px)}
+#qt{font-size:clamp(38px,9vw,62px);text-align:right}
+.over #qt,.over #tip{color:var(--red)}
+#tip{grid-column:1/-1;min-height:48px;margin:0;font-size:17px}
+.keys{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.keys button{min-height:84px;font-size:clamp(19px,4vw,24px)}
+.keys small,.btns small{display:block;font-size:14px;font-weight:500}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:6px;margin:22px 0}
+#grid button{padding:0;min-height:44px;border:1px solid var(--line);color:var(--ink);font-size:16px}
+#grid .done{background:var(--field);border-color:var(--act)}
+#grid .guess{background:var(--field);border:2px dashed var(--act)}
+#grid .flag{box-shadow:inset 0 -6px 0 var(--buoy)}
+#grid .cur{outline:3px solid var(--act);outline-offset:1px}
+.note{color:var(--soft);font-size:15px;max-width:70ch}
+h2{font-size:clamp(26px,4.5vw,36px)}
+h3{font-size:22px;margin:32px 0 10px}
+.facts{display:flex;flex-wrap:wrap;gap:12px 36px;margin:18px 0 0}
+.facts div{font-size:15px;color:var(--soft)}
+.facts b{display:block;font:600 34px/1.1 "Barlow Semi Condensed",Barlow,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.bar{display:grid;grid-template-columns:minmax(110px,190px) 1fr minmax(92px,auto);gap:12px;align-items:center;padding:7px 0}
+.bar i{display:block;position:relative;height:22px;background:var(--field)}
+.bar i u{position:absolute;inset:0 auto 0 0;background:var(--act)}
+.bar.slow i u{background:var(--red)}
+.bar i s{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink)}
+.bar em{font-style:normal;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-weight:600;font-size:15px}
+td,th{padding:5px 8px 5px 0;border-bottom:1px solid var(--line)}
+td:nth-child(3){white-space:nowrap;font-variant-numeric:tabular-nums}
+td.slow{color:var(--red);font-weight:600}
+td label{display:flex;min-height:44px;align-items:center;gap:8px}
+#runs button{min-height:44px;padding:6px 12px;font-size:15px}
+.item{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:8px 0}
+textarea{min-height:120px;font-size:14px}
+summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+@media(max-width:560px){.side{text-align:left}.bar{grid-template-columns:1fr auto}.bar i{grid-column:1/-1;grid-row:2}.keys{grid-template-columns:1fr 1fr}.keys .go{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.boat{transition:none}}
+</style>
+</head>
+<body>
+<div class="river">
+  <div class="in">
+    <div id="hero"><h1>SAT module pacer</h1><p>Open it beside a paper test or the Question Bank. Tap once for each question, and it shows whether you are keeping up and where the time went.</p></div>
+    <div id="dash" class="top" hidden><div><div id="what"></div><div id="clock" class="num" role="timer"></div></div><div class="side"><div id="pace" class="num"></div><div id="per"></div></div></div>
+  </div>
+  <div class="course"><div class="in">
+    <div class="lane"><span id="you">You</span><div class="track"><svg class="boat" id="b1" viewBox="0 0 92 22" aria-hidden="true"><path d="M20 21 30 3M38 21 48 3M56 21 66 3" stroke="#ffffff" stroke-width="2"/><path d="M0 12Q46 4 92 12 46 20 0 12Z" fill="#ffffff"/><g fill="#0b5a66"><circle cx="25" cy="12" r="3.4"/><circle cx="43" cy="12" r="3.4"/><circle cx="61" cy="12" r="3.4"/></g></svg></div></div>
+    <div class="lane"><span>Even pace</span><div class="track"><svg class="boat" id="b2" viewBox="0 0 92 22" aria-hidden="true"><path d="M20 21 30 3M38 21 48 3M56 21 66 3" stroke="#ff6b4a" stroke-width="2"/><path d="M0 12Q46 4 92 12 46 20 0 12Z" fill="#ff6b4a"/></svg></div></div>
+  </div></div>
+</div>
+<main class="in">
+
+<section id="setup">
+  <div id="resume" hidden><h2>You have a module in progress</h2><p id="resumeText"></p><div class="btns" style="margin-bottom:28px"><button class="go" id="cont" type="button">Resume</button><button id="drop" type="button">Discard it</button></div></div>
+  <form id="form">
+    <fieldset id="kinds"><legend>Section</legend></fieldset>
+    <div class="row">
+      <label class="f" style="flex-grow:2">Test name<input type="text" id="name" maxlength="40" placeholder="Bluebook 7, L7, Question Bank" autocomplete="off"></label>
+      <label class="f">Module<select id="mod"><option>1</option><option>2</option></select></label>
+    </div>
+    <div class="row">
+      <label class="f">Questions<input type="number" id="n" min="1" max="60" required></label>
+      <label class="f">Minutes<input type="number" id="min" min="1" max="120" step="0.5" required></label>
+      <label class="f">Start at question<input type="number" id="first" min="1" max="60" required></label>
+      <label class="f">Warn after (seconds)<input type="number" id="warn" min="10" max="600" required></label>
+    </div>
+    <p class="note" id="hint"></p>
+    <label class="c"><input type="checkbox" id="sound">Beep once when a question goes over the warning time</label>
+    <div class="btns" style="margin-top:14px"><button class="go" id="start">Start the clock</button></div>
+  </form>
+  <div id="history"><h3>Past modules</h3><div id="runs"></div></div>
+</section>
+
+<section id="run" hidden>
+  <div class="now" id="now"><div id="qno" class="num"></div><div id="qt" class="num"></div><p id="tip" aria-live="polite"></p></div>
+  <div class="keys"><button class="go" id="next">Next<small>Answered (Space)</small></button><button id="flag">Flag<small>Answered, look again (F)</small></button><button id="guess">Guess<small>Picked one, moved on (G)</small></button></div>
+  <div id="grid" aria-label="Questions"></div>
+  <div class="btns"><button id="undo">Undo<small>(U)</small></button><button id="pause">Pause<small>(P)</small></button><button id="end">Finish module</button></div>
+  <p class="note">Tap any number to jump to that question. Its time keeps adding up from where it was. An underline marks a flag, a dashed border marks a guess.</p>
+</section>
+
+<section id="res" hidden>
+  <h2 id="find"></h2><p id="find2"></p>
+  <div class="facts" id="facts"></div>
+  <h3>Time per question type</h3><div id="types"></div>
+  <p class="note" id="typeNote"></p>
+  <h3>Mark what you missed</h3>
+  <table><thead><tr><th>No.</th><th>Type</th><th>Time</th><th>Wrong</th></tr></thead><tbody id="rows"></tbody></table>
+  <div class="btns" style="margin-top:24px"><button class="go" id="again">New module</button><button id="copy">Copy for the tracker sheet</button><span id="copied" role="status"></span></div>
+  <details><summary>Text to copy by hand</summary><textarea id="tsv" readonly aria-label="Results as tab-separated text"></textarea></details>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const KINDS=[
+ {id:'rw',sec:'RW',label:'Reading and Writing',note:'Bluebook: 27 questions, 32 min',n:27,min:32,warn:75},
+ {id:'m',sec:'Math',label:'Math',note:'Bluebook: 22 questions, 35 min',n:22,min:35,warn:120},
+ {id:'rwp',sec:'RW',label:'Reading and Writing, paper',note:'Printed test: 33 questions, 39 min',n:33,min:39,warn:75},
+ {id:'mp',sec:'Math',label:'Math, paper',note:'Printed test: 27 questions, 43 min',n:27,min:43,warn:120}];
+// [name, target seconds, share of the module it ends at]
+const TYPES={
+ RW:[['Vocabulary',35,4/27],['Purpose, paired texts',75,7.5/27],['Information, ideas',85,15/27],['Grammar',40,21/27],['Transitions, notes',60,1]],
+ Math:[['Not set',95,1],['Algebra',80],['Advanced math',105],['Data analysis',90],['Geometry, trig',105]]};
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('pacer.'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('pacer.'+k,JSON.stringify(v))}catch{}}};
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+let run=null,runs=store.get('runs',[]),shown=null,undo=[],timer=0,beeped=-1,audio=null,lock=null,kind='rw';
+
+// ---------- setup ----------
+$('kinds').insertAdjacentHTML('beforeend',KINDS.map(k=>`<div class="pick"><input type="radio" name="kind" id="k-${k.id}" value="${k.id}" aria-label="${k.label}"><span><b>${k.label}</b>${k.note}</span></div>`).join(''));
+const FIELDS=['name','mod','n','min','first','warn'];
+const keepForm=()=>store.set('form',{kind,sound:$('sound').checked,v:Object.fromEntries(FIELDS.map(f=>[f,$(f).value]))});
+function setKind(id,fill){kind=id;const k=KINDS.find(k=>k.id===id);$('k-'+id).checked=true;
+ if(fill){$('n').value=k.n;$('min').value=k.min;$('warn').value=k.warn;$('first').value=1}
+ hint()}
+function hint(){const k=KINDS.find(k=>k.id===kind),n=+$('n').value||k.n;
+ $('hint').textContent=k.sec==='RW'
+  ?`To bank the quicker points first, start at question ${Math.round(n*15/27)+1}, about where grammar begins. The pacer goes to the end, then back to question 1.`
+  :'If you are stuck past the warning, pick an answer, flag it and move on.'}
+$('kinds').addEventListener('change',e=>{setKind(e.target.value,true);keepForm()});
+$('form').addEventListener('input',()=>{hint();keepForm()});
+$('form').addEventListener('submit',e=>{e.preventDefault();
+ const k=KINDS.find(k=>k.id===kind),n=Math.round(+$('n').value),first=Math.min(n,Math.max(1,Math.round(+$('first').value)||1));
+ if(!(n>0)||!(+$('min').value>0))return;
+ keepForm();
+ run={id:Date.now(),sec:k.sec,label:k.label,name:$('name').value.trim(),mod:$('mod').value,limit:+$('min').value*60,warn:+$('warn').value||k.warn,cur:first-1,used:0,paused:false,pauses:0,last:Date.now(),
+  q:Array.from({length:n},(_,i)=>({t:0,s:'',f:false,w:false,y:TYPES[k.sec].findIndex(t=>(i+.5)/n<t[2])}))};
+ if($('sound').checked)try{audio??=new (window.AudioContext||webkitAudioContext)();audio.resume()}catch{}
+ begin()});
+
+// ---------- running ----------
+const doneCount=()=>run.q.filter(q=>q.s).length;
+function begin(){undo=[];beeped=-1;show('run');clearInterval(timer);timer=setInterval(tick,250);
+ try{navigator.wakeLock?.request('screen').then(l=>lock=l,()=>{})}catch{}
+ drawGrid();tick();scrollTo(0,0)}
+function charge(){const t=Date.now();if(!run.paused){const d=Math.min(Math.max(0,(t-run.last)/1000),run.limit-run.used);run.q[run.cur].t+=d;run.used+=d}run.last=t}
+function tick(){if(!run)return;charge();if(run.used>=run.limit-1e-6)return finish(true);store.set('now',run);draw()}
+function draw(){const n=run.q.length,done=doneCount(),left=run.limit-run.used,per=run.limit/n,ahead=done*per-run.used,q=run.q[run.cur],open=n-done;
+ $('clock').textContent=mmss(Math.ceil(left));$('clock').classList.toggle('low',left<300);
+ $('what').textContent=[run.name||run.label,'module '+run.mod].join(', ');
+ $('pace').textContent=run.paused?'Paused':!open?'All answered':ahead>=1?mmss(ahead)+' ahead':ahead>-per?'On pace':mmss(-ahead-per)+' behind';
+ $('per').textContent=open?`${open} left, ${mmss(left/open)} each`:'Check your flags, then finish';
+ $('b1').style.left=done/n*100+'%';$('b2').style.left=run.used/run.limit*100+'%';
+ $('qno').textContent='Question '+(run.cur+1);$('qt').textContent=mmss(Math.floor(q.t));
+ const over=q.t>=run.warn;$('now').classList.toggle('over',over);
+ const tip=run.paused?'The clock is stopped. A real test has no pause.':q.s?'Already answered. Change it if you need to, then tap Next.':over?`Over ${run.warn} seconds. Pick your best answer, flag it and go.`:'';
+ if($('tip').textContent!==tip)$('tip').textContent=tip;
+ if(over&&beeped!==run.cur&&!run.paused){beeped=run.cur;beep()}
+ for(const b of['next','flag','guess'])$(b).disabled=run.paused;
+ $('undo').disabled=!undo.length||run.paused;$('pause').firstChild.data=run.paused?'Resume':'Pause'}
+function beep(){if(!$('sound').checked||!audio)return;try{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=520;g.gain.value=.12;o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.18)}catch{}}
+function drawGrid(){$('grid').innerHTML=run.q.map((q,i)=>`<button type="button" data-i="${i}" class="${q.s} ${q.f?'flag':''} ${i===run.cur?'cur':''}" aria-label="Question ${i+1}${q.s?', '+(q.s==='guess'?'guessed':'answered'):''}${q.f?', flagged':''}"${i===run.cur?' aria-current="true"':''}>${i+1}</button>`).join('')}
+function go(i){run.cur=i;if(run.q[i].t<run.warn)beeped=-1;else beeped=i;drawGrid();tick()}
+function mark(s,f){if(!run||run.paused)return;charge();const i=run.cur,q=run.q[i],n=run.q.length;undo.push([i,q.s,q.f]);q.s=s;q.f=f;
+ let to=-1;
+ for(let k=1;k<n&&to<0;k++)if(!run.q[(i+k)%n].s)to=(i+k)%n;
+ for(let k=1;k<n&&to<0;k++)if(run.q[(i+k)%n].f)to=(i+k)%n;
+ go(to<0?i:to)}
+function back(){if(!run||run.paused||!undo.length)return;charge();const[i,s,f]=undo.pop();run.q[i].s=s;run.q[i].f=f;go(i)}
+function pause(){if(!run)return;charge();run.paused=!run.paused;if(run.paused)run.pauses++;tick()}
+let sure=0;
+function askEnd(){const open=run.q.length-doneCount();if(open&&!sure){sure=setTimeout(()=>{sure=0;$('end').textContent='Finish module'},4000);$('end').textContent=`Tap again: ${open} not answered`;return}finish(false)}
+function finish(out){charge();clearInterval(timer);clearTimeout(sure);sure=0;$('end').textContent='Finish module';
+ try{lock?.release()}catch{}
+ run.out=out;run.at=Date.now();runs.unshift(run);runs=runs.slice(0,200);store.set('runs',runs);store.set('now',null);shown=run;run=null;show('res');drawRes();scrollTo(0,0)}
+$('next').onclick=()=>mark('done',false);$('flag').onclick=()=>mark('done',true);$('guess').onclick=()=>mark('guess',true);
+$('undo').onclick=back;$('pause').onclick=pause;$('end').onclick=askEnd;
+$('grid').onclick=e=>{const b=e.target.closest('button');if(b&&!run.paused){charge();go(+b.dataset.i)}};
+addEventListener('keydown',e=>{if(!run||$('run').hidden||e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ const act={' ':()=>mark('done',false),ArrowRight:()=>mark('done',false),f:()=>mark('done',true),g:()=>mark('guess',true),u:back,p:pause}[e.key.length===1?e.key.toLowerCase():e.key];
+ if(act){e.preventDefault();act()}});
+addEventListener('keyup',e=>{if(e.key===' '&&run&&!$('run').hidden)e.preventDefault()});
+
+// ---------- results ----------
+function stats(r){return TYPES[r.sec].map(([name,goal],y)=>{const q=r.q.filter(q=>q.y===y&&(q.t>=1||q.s)),t=q.reduce((a,q)=>a+q.t,0);return{name,goal,n:q.length,t,avg:q.length?t/q.length:0,wrong:q.filter(q=>q.w).length,extra:t-goal*q.length}}).filter(s=>s.n)}
+function drawRes(){const r=shown,st=stats(r),n=r.q.length,open=r.q.filter(q=>!q.s).length,guesses=r.q.filter(q=>q.s==='guess').length,wrong=r.q.filter(q=>q.w).length,slow=r.q.filter(q=>q.t>=r.warn);
+ $('what').textContent=[r.name||r.label,'module '+r.mod].join(', ');
+ $('find').textContent=open?(r.out?`Time ran out with ${plural(open,'question')} unanswered`:`Finished with ${plural(open,'question')} unanswered`):r.out?'Every question answered, and all the time used':`Finished with ${mmss(r.limit-r.used)} to spare`;
+ const worst=[...st].sort((a,b)=>b.extra-a.extra)[0];
+ $('find2').textContent=worst&&worst.extra>=15?(worst.name==='Not set'?`The module ran ${mmss(worst.extra)} over an even target. Set the question types below to see which kind cost the most.`:`${worst.name} cost the most: ${plural(worst.n,'question')} at ${Math.round(worst.avg)} seconds each, ${mmss(worst.extra)} more than the target.`):'No question type ran over its target.';
+ $('facts').innerHTML=[[mmss(r.used),'used of '+mmss(r.limit)],[slow.length,`over ${r.warn} seconds`],[guesses,'guessed'],[wrong,'marked wrong'],...(r.pauses?[[r.pauses,r.pauses===1?'pause':'pauses']]:[])].map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
+ const max=Math.max(...st.map(s=>Math.max(s.avg,s.goal)),1)*1.05;
+ $('types').innerHTML=st.map(s=>`<div class="bar ${s.avg>s.goal*1.1?'slow':''}"><span>${s.name}</span><i><u style="width:${s.avg/max*100}%"></u><s style="left:${s.goal/max*100}%"></s></i><em>${Math.round(s.avg)} s, target ${s.goal}</em></div>`).join('');
+ $('typeNote').textContent='The upright mark is the target. '+(r.sec==='RW'?'Types are filled in from the usual question order, so correct any that are off in the list below.':'Math questions come in mixed order, so pick each type in the list below, starting with the slow ones.');
+ $('tsv').value=tsv(r)}
+function drawRows(){const r=shown;$('rows').innerHTML=r.q.map((q,i)=>`<tr><td>${i+1}</td><td><select id="y${i}" data-i="${i}" aria-label="Type of question ${i+1}">${TYPES[r.sec].map((t,y)=>`<option value="${y}"${y===q.y?' selected':''}>${t[0]}</option>`).join('')}</select></td><td class="${q.t>=r.warn?'slow':''}">${mmss(q.t)}${q.s==='guess'?' guess':!q.s?' blank':q.f?' flag':''}</td><td><label><input type="checkbox" id="w${i}" data-i="${i}"${q.w?' checked':''} aria-label="Question ${i+1} wrong"></label></td></tr>`).join('')}
+$('rows').addEventListener('change',e=>{const q=shown.q[+e.target.dataset.i];if(e.target.type==='checkbox')q.w=e.target.checked;else q.y=+e.target.value;store.set('runs',runs);drawRes()});
+const day=ms=>{const d=new Date(ms);return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(x=>String(x).padStart(2,'0')).join('-')};
+function tsv(r){const clean=s=>String(s).replace(/[\t\r\n]/g,' ').replace(/^[=+@-]/,"'$&");
+ return[['Date','Test','Section','Module','No.','Type','Seconds','Result','Wrong'],...r.q.map((q,i)=>[day(r.at),clean(r.name||r.label),r.sec,r.mod,i+1,TYPES[r.sec][q.y][0],Math.round(q.t),q.s==='guess'?'Guess':!q.s?'Blank':q.f?'Flag':'Answered',q.w?'Wrong':''])].map(x=>x.join('\t')).join('\n')}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('tsv').value);$('copied').textContent='Copied. Paste it into a sheet.'}catch{document.querySelector('details').open=true;$('tsv').select();$('copied').textContent='Select the text below and copy it.'}};
+$('again').onclick=()=>{if(shown.mod==='1'&&shown.id===runs[0]?.id){$('mod').value='2';keepForm()}shown=null;show('setup');drawRuns();scrollTo(0,0)};
+function drawRuns(){$('history').hidden=!runs.length;const box=$('runs');box.replaceChildren(...runs.map(r=>{const d=document.createElement('div'),s=document.createElement('span'),b=document.createElement('div'),o=document.createElement('button'),x=document.createElement('button');d.className='item';b.className='btns';
+ const open=r.q.filter(q=>!q.s).length,wrong=r.q.filter(q=>q.w).length;
+ s.textContent=`${day(r.at)}  ${r.name||r.label}, ${r.sec} module ${r.mod}: ${mmss(r.used)} of ${mmss(r.limit)}${open?`, ${open} blank`:''}${wrong?`, ${wrong} wrong`:''}`;
+ o.textContent='Open';o.onclick=()=>{shown=r;show('res');drawRes();scrollTo(0,0)};
+ x.textContent='Delete';x.onclick=()=>{if(x.textContent==='Delete'){x.textContent='Tap again to delete';setTimeout(()=>x.textContent='Delete',4000);return}runs=runs.filter(y=>y!==r);store.set('runs',runs);drawRuns()};
+ b.append(o,x);d.append(s,b);return d}))}
+
+// ---------- views ----------
+function show(v){for(const s of['setup','run','res'])$(s).hidden=s!==v;
+ $('hero').hidden=v==='run';$('dash').hidden=v!=='run';$('copied').textContent='';
+ if(v==='setup'){$('resume').hidden=true;$('b1').style.left='62%';$('b2').style.left='48%'}
+ if(v==='res'){const r=shown;$('b1').style.left=r.q.filter(q=>q.s).length/r.q.length*100+'%';$('b2').style.left=r.used/r.limit*100+'%';drawRows()}}
+$('cont').onclick=()=>{run=store.get('now',null);if(!run)return show('setup');run.paused=false;run.last=Date.now();begin()};
+$('drop').onclick=()=>{store.set('now',null);$('resume').hidden=true};
+{const f=store.get('form',null);setKind(KINDS.some(k=>k.id===f?.kind)?f.kind:'rw',!f);
+ if(f){for(const k of FIELDS)if(f.v?.[k]!=null)$(k).value=f.v[k];$('sound').checked=!!f.sound;hint()}
+ show('setup');drawRuns();
+ const n=store.get('now',null);
+ if(n){$('resume').hidden=false;$('resumeText').textContent=`${n.name||n.label}, module ${n.mod}: ${n.q.filter(q=>q.s).length} of ${n.q.length} answered, ${mmss(n.limit-n.used)} left. The clock stopped when the page closed.`}}
+}
+</script>
+</body>
+</html>
